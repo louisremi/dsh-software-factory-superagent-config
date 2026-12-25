@@ -35,7 +35,7 @@ jobs:
       - name: deploy.yml passes every secret deploy-remote.sh expects
         run: |
           for name in $(scripts/deploy-remote.sh --secret-names); do
-            grep -qF "${name}: \${{ secrets.${name} }}" .github/workflows/deploy.yml || { echo "deploy.yml lacks ${name}" >&2; exit 1; }
+            grep -Eq "^ +${name}: .* secrets\.${name} " .github/workflows/deploy.yml || { echo "deploy.yml lacks ${name}" >&2; exit 1; }
           done
 
       - name: dind scripts match the upstream release
