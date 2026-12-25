@@ -1,0 +1,63 @@
+# dsh-software-factory-superagent-config
+
+Deployment of a [DSH Software Factory](https://github.com/louisremi/dsh-software-factory) stack in a VM (`dsh-factory`) on an Unraid host, reachable from the tailnet only. This repository is public: it holds configuration and prompts, never secrets.
+
+| Service | Role | Runtime |
+| --- | --- | --- |
+| `dsh-lr` | personal Harness, https://dsh-lr.tail668c20.ts.net | runc |
+| `dind-dsh` | its Docker daemon | Kata microVM |
+| `shodh-memory` | its memory server, not published | runc |
+| `tsdproxy` | publishes the web UIs on the tailnet | runc |
+
+The Superagent (`superagent-sf`) is added by a second pull request.
+
+## Changing something
+
+Open a pull request. Merging it into `main` runs [deploy.yml](.github/workflows/deploy.yml): it validates, joins the tailnet as `tag:ci`, copies the files to `/home/ubuntu/dsh-stack` over Tailscale SSH, and runs [scripts/deploy-remote.sh](scripts/deploy-remote.sh). Only services whose definition, mounted files or secrets changed restart. To roll back, revert the commit.
+
+Changes to `README.md`, `docs/` and `host/` do not deploy.
+
+## Secrets (environment `production`)
+
+| Secret | Used by |
+| --- | --- |
+| `DSH_LR_GITHUB_CLIENT_SECRET` | sign-in of `dsh-lr` |
+| `DEEPSEEK_API_KEY`, `R9700_API_KEY`, `LLAMA_API_KEY` | model routes ([config/providers.patch.yml](config/providers.patch.yml)) |
+| `SHODH_API_KEY` | `shodh-memory` and its plugin |
+| `TSDPROXY_AUTHKEY` | tsdproxy, to register its tailnet nodes |
+| `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET` | the deploy job only |
+
+To rotate one, update it and run the deploy workflow by hand.
+
+## One-time setup
+
+1. **VM**, as root on the Unraid host: `SSH_PUBKEY="ssh-ed25519 …" ./host/create-vm.sh`. Then in the VM: `sudo SWAP_SIZE=4G ./host/setup-swap.sh` and `sudo ./host/install-kata.sh`, which fails unless the guest kernel differs from the VM's.
+2. **Tailnet policy** (admin console, Access controls). Merge into the existing policy:
+
+   ```jsonc
+   "tagOwners": {
+     "tag:ci":      ["autogroup:admin"],
+     "tag:dsh-vm":  ["autogroup:admin"],
+     "tag:dsh-web": ["autogroup:admin"],
+   },
+   "grants": [
+     // Not needed while the policy still allows everything to everyone.
+     { "src": ["tag:ci"],           "dst": ["tag:dsh-vm"],  "ip": ["tcp:22"] },
+     { "src": ["autogroup:member"], "dst": ["tag:dsh-web"], "ip": ["tcp:443"] },
+     { "src": ["autogroup:admin"],  "dst": ["tag:dsh-vm"],  "ip": ["tcp:22"] },
+     // Model servers: a tagged machine has none of its owner's access.
+     { "src": ["tag:dsh-vm"], "dst": ["100.101.235.30"], "ip": ["tcp:8731"] },
+     { "src": ["tag:dsh-vm"], "dst": ["100.123.169.10"], "ip": ["tcp:8004"] },
+   ],
+   "ssh": [
+     { "action": "accept", "src": ["tag:ci"],          "dst": ["tag:dsh-vm"], "users": ["ubuntu"] },
+     { "action": "accept", "src": ["autogroup:admin"], "dst": ["tag:dsh-vm"], "users": ["ubuntu"] },
+   ],
+   ```
+3. **Join the VM:** `sudo tailscale up --ssh --advertise-tags=tag:dsh-vm`, then open the link it prints.
+4. **Tailscale credentials:** an OAuth client (scopes *Devices: Core* write and *Auth Keys* write, tag `tag:ci`) for the deploy job, and a reusable auth key with tag `tag:dsh-web` for tsdproxy.
+5. **Sign-in:** a GitHub App per web UI with no permissions, no webhook and the callback `https://<name>.tail668c20.ts.net/auth/github/callback`. Its client ID goes in `compose.yaml`, its client secret in the secrets.
+6. **GitHub:** environment `production` limited to `main`, with the secrets above, and a ruleset on `main` requiring a pull request and the `validate` check.
+7. **Data:** the `dsh-lr-home` and `dsh-lr-workspace` volumes must belong to uid 1000 before `dsh-lr` starts, since `DSH_HOME` is not the image's default. `shodh-data` too.
+
+Problems met on the way are in [docs/friction-log.md](docs/friction-log.md).
