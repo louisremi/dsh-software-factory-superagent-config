@@ -1,0 +1,205 @@
+# The dsh stack of the dsh-factory VM on nasbrico, tailnet only. Deployed by
+# .github/workflows/deploy.yml (README.md). Sign-in: GitHub
+# (@louisremi/dsh-github-login). Based on louisremi/dsh-software-factory at the
+# release below; validate.yml checks dind/*.sh against it.
+# upstream-tag: 0.4.0-alpha.1-r1-augmented.1
+#
+# https://dsh-lr.tail668c20.ts.net -> dsh-lr:3080
+#
+# `config-hash` labels: scripts/deploy-remote.sh fills them with a hash of the
+# files a service mounts, so Compose recreates it when one changes. Compose
+# does not notice such a change by itself, and a file mounted on its own keeps
+# its old content after rsync replaced it.
+name: dsh-stack
+services:
+  tsdproxy:
+    image: almeidapaulopt/tsdproxy:2.3.4@sha256:f2285da7d5d792ac348dd2a91f2acf7b92f7e0c8800fc6af3141a557b35ec320
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - tsdproxy-data:/data
+      - ./tsdproxy/config:/config
+    # No published port: the dashboard binds 127.0.0.1 inside the container
+    # (tsdproxy.yaml), so no other container reaches its open admin interface.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - default
+    labels:
+      config-hash: ${TSDPROXY_CONFIG_HASH:-}
+    restart: unless-stopped
+
+  # Personal Harness.
+  dsh-lr:
+    image: docker.io/louisremi/dsh-software-factory:0.4.0-alpha.1-r1-augmented.1@sha256:4f1e4ec0346fd9a44c8c3e7259c9629e00af759a90dbc246397b0b573f251362
+    command:
+      - web
+      - --patch
+      - /opt/deepseek-harness/plugins/dsh-always-on/cordis.patch.yml
+      - --patch
+      - /opt/deepseek-harness/web.cordis.patch.yml
+      # These win over what the UI saves in the profile.
+      - --patch
+      - /opt/stack/providers.patch.yml
+      - --patch
+      - /opt/stack/shodh.patch.yml
+      - --no-open
+      - --trusted-host
+      - dsh-lr.tail668c20.ts.net
+    environment:
+      TZ: Europe/Paris
+      DSH_TELEMETRY_DISABLED: "1"
+      DSH_DESKTOP_ENABLED: "0"
+      DSH_ALWAYS_ON: "1"
+      HOME: /workspace
+      # Not the image's default: sessions moved from the old deployment refer
+      # to files under /dsh. The volume must belong to uid 1000.
+      DSH_HOME: /dsh
+      # DSH_SECRET_<NAME>_FILE exports <NAME> to dsh (not to agent shells).
+      DSH_SECRET_R9700_API_KEY_FILE: /run/secrets/r9700_api_key
+      DSH_SECRET_LLAMA_API_KEY_FILE: /run/secrets/llama_api_key
+      DSH_SECRET_SHODH_API_KEY_FILE: /run/secrets/shodh_api_key
+      DEEPSEEK_API_KEY_FILE: /run/secrets/deepseek_api_key
+      # This server takes no key, but dsh wants one per route.
+      HALOGEN_API_KEY: unused
+      DSH_GITHUB_AUTH_CLIENT_ID: REPLACE_ME_DSH_LR_CLIENT_ID
+      DSH_GITHUB_AUTH_CLIENT_SECRET_FILE: /run/secrets/dsh_lr_github_client_secret
+      DSH_GITHUB_AUTH_PUBLIC_URL: https://dsh-lr.tail668c20.ts.net
+      DSH_GITHUB_AUTH_ALLOWED_USERS: louisremi:39374
+      DOCKER_HOST: tcp://dind-dsh:2376
+      DOCKER_TLS_VERIFY: "1"
+      DOCKER_CERT_PATH: /certs/client
+    secrets:
+      - dsh_lr_github_client_secret
+      - deepseek_api_key
+      - r9700_api_key
+      - llama_api_key
+      - shodh_api_key
+    volumes:
+      - dsh-lr-home:/dsh
+      - dsh-lr-workspace:/workspace
+      - dind-dsh-certs-client:/certs/client:ro
+      - ./config/providers.patch.yml:/opt/stack/providers.patch.yml:ro
+      - ./dsh-lr/shodh.patch.yml:/opt/stack/shodh.patch.yml:ro
+      - ./dsh-lr/ssh_config:/etc/ssh/ssh_config.d/50-stack.conf:ro
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=512m
+    shm_size: "1gb"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 1024
+    mem_limit: 4g
+    restart: unless-stopped
+    healthcheck: &web-healthcheck
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3080/').then(r => process.exit(r.status === 401 ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 15s
+      timeout: 3s
+      start_period: 30s
+      retries: 3
+    labels:
+      tsdproxy.enable: "true"
+      tsdproxy.name: dsh-lr
+      tsdproxy.port.1: "443/https:3080/http"
+      config-hash: ${DSH_LR_CONFIG_HASH:-}
+    depends_on:
+      dind-dsh:
+        condition: service_healthy
+      shodh-memory:
+        condition: service_healthy
+
+  # Docker daemon for dsh-lr's sessions, in a Kata microVM (docs/kata-docker.md
+  # upstream). `privileged` stays false on purpose: the capabilities act on the
+  # guest kernel, and privileged would hand host disks to the guest.
+  # dind-guard.sh keeps inner containers off the Compose network.
+  dind-dsh:
+    image: docker.io/library/docker:29.10.2-dind@sha256:2e5afaf0dca61bfd7da2939d4d446772b9fdcd2f9da0d18a4613d4a454dfb30c
+    runtime: kata
+    privileged: false
+    cap_add:
+      - ALL
+    security_opt:
+      - apparmor=unconfined
+      - seccomp=unconfined
+    device_cgroup_rules:
+      - "a *:* rwm"
+    entrypoint: ["/bin/sh", "/usr/local/bin/dind-kata-entrypoint.sh"]
+    environment:
+      DOCKER_TLS_CERTDIR: /certs
+      DOCKER_TLS_SAN: DNS:dind-dsh
+      DSH_DIND_KATA_DISK_SIZE: 40G
+    volumes:
+      - ./dind/dind-kata-entrypoint.sh:/usr/local/bin/dind-kata-entrypoint.sh:ro
+      - ./dind/dind-guard.sh:/usr/local/bin/dind-guard.sh:ro
+      - dind-dsh-certs-ca:/certs/ca
+      - dind-dsh-certs-client:/certs/client
+      - dind-dsh-data:/var/lib/docker-backing
+      - dsh-lr-workspace:/workspace
+    # Holds the image's VOLUME mount point; the guest mounts its disk over it.
+    tmpfs:
+      - /var/lib/docker
+    pids_limit: 4096
+    # Also the guest's size, and its worst-case footprint: Kata gives no page
+    # back to the VM.
+    mem_limit: 3g
+    cpus: 4
+    healthcheck:
+      test: ["CMD", "/bin/sh", "/usr/local/bin/dind-kata-entrypoint.sh", "check"]
+      interval: 10s
+      timeout: 5s
+      start_period: 45s
+      retries: 5
+    labels:
+      config-hash: ${DIND_CONFIG_HASH:-}
+    restart: unless-stopped
+
+  # Memory server of the dsh-shodh-memory plugin. Holds every prompt: never
+  # published, reachable from the `default` network only.
+  shodh-memory:
+    image: varunshodh/shodh-memory:0.2.0@sha256:6bceb98e380c13ada5bfe460a69180c8aace53f6abd3a0abb299cc322b571f34
+    environment:
+      TZ: Europe/Paris
+      SHODH_HOST: 0.0.0.0
+      SHODH_PORT: "3030"
+      # A boolean, whatever upstream's README says ("production" is refused).
+      SHODH_ENV: "true"
+      SHODH_MEMORY_PATH: /data
+      SHODH_ZENOH_ENABLED: "false"
+    env_file:
+      - ./secrets/shodh.env
+    volumes:
+      - shodh-data:/data
+    mem_limit: 2g
+    healthcheck:
+      test: [CMD, curl, -fsS, -o, /dev/null, "http://127.0.0.1:3030/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    restart: unless-stopped
+
+secrets:
+  dsh_lr_github_client_secret:
+    file: ./secrets/dsh_lr_github_client_secret
+  deepseek_api_key:
+    file: ./secrets/deepseek_api_key
+  r9700_api_key:
+    file: ./secrets/r9700_api_key
+  llama_api_key:
+    file: ./secrets/llama_api_key
+  shodh_api_key:
+    file: ./secrets/shodh_api_key
+
+volumes:
+  tsdproxy-data:
+  dsh-lr-home:
+  dsh-lr-workspace:
+  dind-dsh-certs-ca:
+  dind-dsh-certs-client:
+  dind-dsh-data:
+  shodh-data:

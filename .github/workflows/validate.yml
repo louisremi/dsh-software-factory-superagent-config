@@ -1,0 +1,62 @@
+name: validate
+
+on:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: compose config (dummy secrets)
+        run: |
+          mkdir -p secrets
+          sed -n 's|^ *file: \./secrets/||p' compose.yaml | while read -r f; do echo dummy > "secrets/$f"; done
+          echo SHODH_API_KEYS=dummy > secrets/shodh.env
+          docker compose config -q
+
+      - name: no placeholder left
+        run: |
+          if grep -rn 'REPLACE_ME' --exclude-dir=.git --exclude-dir=.github .; then exit 1; fi
+
+      - name: every image is pinned by digest
+        run: |
+          if docker compose config --images | grep -v '@sha256:'; then
+            echo "the images above have no digest" >&2
+            exit 1
+          fi
+
+      - name: deploy.yml passes every secret deploy-remote.sh expects
+        run: |
+          for name in $(scripts/deploy-remote.sh --secret-names); do
+            grep -qF "${name}: \${{ secrets.${name} }}" .github/workflows/deploy.yml || { echo "deploy.yml lacks ${name}" >&2; exit 1; }
+          done
+
+      - name: dind scripts match the upstream release
+        run: |
+          tag="$(sed -n 's/^# upstream-tag: //p' compose.yaml)"
+          [ -n "$tag" ] || { echo "no '# upstream-tag:' line in compose.yaml" >&2; exit 1; }
+          for f in dind/dind-guard.sh dind/dind-kata-entrypoint.sh; do
+            curl -fsSL "https://raw.githubusercontent.com/louisremi/dsh-software-factory/${tag}/${f}" -o /tmp/upstream.sh
+            diff -u /tmp/upstream.sh "$f"
+          done
+
+      - name: shellcheck
+        run: shellcheck host/*.sh scripts/*.sh dind/*.sh
+
+      - name: yamllint
+        run: |
+          printf 'extends: relaxed\nrules:\n  line-length: disable\n' > /tmp/yamllint.yml
+          pipx install yamllint
+          git ls-files '*.yml' '*.yaml' | xargs yamllint -c /tmp/yamllint.yml
+
+      - name: actionlint
+        run: |
+          bash <(curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.12/scripts/download-actionlint.bash) 1.7.12
+          ./actionlint
