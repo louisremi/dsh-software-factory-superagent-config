@@ -38,6 +38,17 @@ jobs:
             grep -Eq "^ +${name}: .* secrets\.${name} " .github/workflows/deploy.yml || { echo "deploy.yml lacks ${name}" >&2; exit 1; }
           done
 
+      - name: Superagent config folder loads
+        run: |
+          repository="$(yq '.config.repository' superagent-sf/config/sources/github.yaml)"
+          docker compose config --format json \
+            | jq -e --arg r "$repository" '.services["superagent-sf"].environment.DSH_SUPERAGENT_GITHUB_REPOSITORY == $r' >/dev/null \
+            || { echo "compose.yaml and sources/github.yaml name different repositories" >&2; exit 1; }
+          image="$(docker compose config --format json | jq -r '.services["superagent-sf"].image')"
+          docker run --rm --network none -v "$PWD/superagent-sf/config:/config:ro" --entrypoint node "$image" \
+            --no-warnings /opt/dsh-superagent/lib/seed.js --check /config | tee /tmp/check.json
+          jq -e '.warnings == []' /tmp/check.json >/dev/null
+
       - name: dind scripts match the upstream release
         run: |
           tag="$(sed -n 's/^# upstream-tag: //p' compose.yaml)"

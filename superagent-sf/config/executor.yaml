@@ -1,0 +1,11 @@
+# The workers. compose.yaml clones the repository to /workspace/dsh-software-factory.
+model:
+  provider: deepseek-official
+  model: deepseek-flash
+maxWorkers: 3
+selfReviewRounds: 3
+# Under /workspace, the only path the Docker sidecar mounts.
+directory: /workspace/.superagent-tickets
+prepare: |-
+  git -C /workspace/dsh-software-factory fetch --no-tags "https://github.com/$DSH_SUPERAGENT_GITHUB_REPOSITORY.git" "${DSH_SUPERAGENT_GITHUB_PR_HEAD:-HEAD}:refs/dsh-superagent/$DSH_SUPERAGENT_TICKET" &&
+  git -C /workspace/dsh-software-factory worktree add -b "superagent/$DSH_SUPERAGENT_NAME" "$DSH_SUPERAGENT_DIR" "refs/dsh-superagent/$DSH_SUPERAGENT_TICKET"

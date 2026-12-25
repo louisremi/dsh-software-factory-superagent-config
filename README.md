@@ -7,9 +7,10 @@ Deployment of a [DSH Software Factory](https://github.com/louisremi/dsh-software
 | `dsh-lr` | personal Harness, https://dsh-lr.tail668c20.ts.net | runc |
 | `dind-dsh` | its Docker daemon | Kata microVM |
 | `shodh-memory` | its memory server, not published | runc |
+| `superagent-sf` | Superagent maintaining louisremi/dsh-software-factory as `lrb-superagent1`, https://superagent-sf.tail668c20.ts.net | runc |
+| `dind` | its Docker daemon | Kata microVM |
+| `browser` | its isolated headless browser | runc |
 | `tsdproxy` | publishes the web UIs on the tailnet | runc |
-
-The Superagent (`superagent-sf`) is added by a second pull request.
 
 ## Changing something
 
@@ -17,11 +18,26 @@ Open a pull request. Merging it into `main` runs [deploy.yml](.github/workflows/
 
 Changes to `README.md`, `docs/` and `host/` do not deploy.
 
+### Superagent settings and prompts
+
+They are the files in [superagent-sf/config](superagent-sf/config); the panel only shows them. Merging an edit restarts `superagent-sf` alone. Pausing stays in the panel.
+
+| File | Content |
+| --- | --- |
+| `policy.yaml` | which requests are accepted, and from whom |
+| `eval.yaml`, `executor.yaml` | models, number of workers, how a checkout is prepared |
+| `sources/github.yaml` | the watched repository |
+| `prompts/communication.md`, `prompts/delivery.md` | team prompts. They replace the built-in text, so compare them with the new defaults after an update |
+
+Never give `lrb-superagent1` write access to this repository: it could change its own rules.
+
 ## Secrets (environment `production`)
 
 | Secret | Used by |
 | --- | --- |
 | `DSH_LR_GITHUB_CLIENT_SECRET` | sign-in of `dsh-lr` |
+| `SUPERAGENT_SF_GITHUB_CLIENT_SECRET` | sign-in of `superagent-sf` |
+| `SUPERAGENT_SF_GH_TOKEN` | classic token of `lrb-superagent1`: `repo`, `read:org`, `notifications` |
 | `DEEPSEEK_API_KEY`, `R9700_API_KEY`, `LLAMA_API_KEY` | model routes ([config/providers.patch.yml](config/providers.patch.yml)) |
 | `SHODH_API_KEY` | `shodh-memory` and its plugin |
 | `TSDPROXY_AUTHKEY` | tsdproxy, to register its tailnet nodes |

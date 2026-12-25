@@ -1,0 +1,6 @@
+# How the agent assesses messages nobody addressed to it.
+mode: observe
+timeoutSeconds: 120
+model:
+  provider: deepseek-official
+  model: deepseek-flash

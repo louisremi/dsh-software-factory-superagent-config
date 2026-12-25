@@ -1,0 +1,7 @@
+# Default model of interactive sessions. The Superagent's own models are in
+# config/eval.yaml and config/executor.yaml.
+- id: agent-default-model
+  name: "@deepseek-ai/dsh-agent-default-model"
+  config:
+    provider: halogen-evo-x2
+    model: halogen-qwen3.8-flash-next

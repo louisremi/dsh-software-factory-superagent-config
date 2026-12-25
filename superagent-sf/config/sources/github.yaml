@@ -1,0 +1,13 @@
+# Off until the old Superagent is stopped: both use the account lrb-superagent1
+# and would answer the same requests.
+enabled: false
+config:
+  # Keep equal to DSH_SUPERAGENT_GITHUB_REPOSITORY in compose.yaml.
+  repository: louisremi/dsh-software-factory
+  cli: /usr/local/bin/gh
+  pollSeconds: 60
+  failuresBeforeError: 3
+  observeIssues: false
+  observePulls: false
+  observeComments: false
+  observeCi: false
