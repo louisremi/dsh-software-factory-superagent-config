@@ -2,7 +2,7 @@
 # .github/workflows/deploy.yml (README.md). Sign-in: GitHub
 # (@louisremi/dsh-github-login). Based on louisremi/dsh-software-factory at the
 # release below; validate.yml checks dind/*.sh against it.
-# upstream-tag: 0.4.0-alpha.1-r1-augmented.1
+# upstream-tag: 0.4.0-alpha.1-r1-augmented.2
 #
 # https://dsh-lr.tail668c20.ts.net -> dsh-lr:3080
 #
@@ -30,7 +30,7 @@ services:
 
   # Personal Harness.
   dsh-lr:
-    image: docker.io/louisremi/dsh-software-factory:0.4.0-alpha.1-r1-augmented.1@sha256:4f1e4ec0346fd9a44c8c3e7259c9629e00af759a90dbc246397b0b573f251362
+    image: docker.io/louisremi/dsh-software-factory:0.4.0-alpha.1-r1-augmented.2@sha256:149611c93d7ee672b536612c9b7c0e75fda7db43b5d78de7580c7fb3b23abbbb
     command:
       - web
       - --patch

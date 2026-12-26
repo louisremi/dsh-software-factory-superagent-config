@@ -60,7 +60,10 @@ cat > "${VM_DIR}/domain.xml" <<XML
     <nvram template='/usr/share/qemu/ovmf-x64/OVMF_VARS-pure-efi.fd'>/etc/libvirt/qemu/nvram/${VM_NAME}_VARS-pure-efi.fd</nvram>
   </os>
   <features><acpi/><apic/></features>
-  <cpu mode='host-passthrough' check='none' migratable='off'>
+  <!-- migratable='on' hides CPU features QEMU does not know. With 'off' the guest
+       saw shadow stacks (CET) without the state needed to switch them between
+       processes, and its kernel panicked within half an hour. -->
+  <cpu mode='host-passthrough' check='none' migratable='on'>
     <topology sockets='1' dies='1' clusters='1' cores='$((VM_VCPUS / 2))' threads='2'/>
     <cache mode='passthrough'/>
     <feature policy='require' name='topoext'/>
@@ -96,6 +99,7 @@ cat > "${VM_DIR}/domain.xml" <<XML
     <channel type='unix'>
       <target type='virtio' name='org.qemu.guest_agent.0'/>
     </channel>
+    <panic model='pvpanic'/>
     <rng model='virtio'><backend model='random'>/dev/urandom</backend></rng>
     <memballoon model='virtio'/>
   </devices>
