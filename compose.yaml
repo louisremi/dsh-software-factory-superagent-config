@@ -61,7 +61,7 @@ services:
       DEEPSEEK_API_KEY_FILE: /run/secrets/deepseek_api_key
       # This server takes no key, but dsh wants one per route.
       HALOGEN_API_KEY: unused
-      DSH_GITHUB_AUTH_CLIENT_ID: REPLACE_ME_DSH_LR_CLIENT_ID
+      DSH_GITHUB_AUTH_CLIENT_ID: Iv23lif3ODEBOpFMc08o
       DSH_GITHUB_AUTH_CLIENT_SECRET_FILE: /run/secrets/dsh_lr_github_client_secret
       DSH_GITHUB_AUTH_PUBLIC_URL: https://dsh-lr.tail668c20.ts.net
       DSH_GITHUB_AUTH_ALLOWED_USERS: louisremi:39374
