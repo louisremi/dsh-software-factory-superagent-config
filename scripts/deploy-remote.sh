@@ -39,7 +39,11 @@ declare -A SERVICES=(
 
 if [ "${1:-}" = --secret-names ]; then printf '%s\n' "${!FILE[@]}" | sort; exit 0; fi
 
-declare -A recreate=() seen=()
+# Services to recreate for a changed secret, which Compose does not notice. Kept
+# on disk until they are up again: if this deploy fails after writing a secret,
+# the next one finds the file unchanged and would leave the old value in use.
+pending=secrets/.recreate
+declare -A seen=()
 while IFS='=' read -r name b64; do
   [ -n "${name}" ] || continue
   [ -n "${FILE[$name]:-}" ] || { echo "unknown secret: ${name}" >&2; exit 1; }
@@ -51,8 +55,8 @@ while IFS='=' read -r name b64; do
   if [ -f "${f}" ] && cmp -s "${tmp}" "${f}"; then
     rm -f "${tmp}"
   else
+    tr ' ' '\n' <<<"${SERVICES[$name]}" >> "${pending}"
     mv -f "${tmp}" "${f}"
-    for service in ${SERVICES[$name]}; do recreate[$service]=1; done
     echo "secret updated: ${name}"
   fi
 done
@@ -63,19 +67,27 @@ done
 printf 'SHODH_API_KEYS=%s\n' "$(cat secrets/shodh_api_key)" > secrets/shodh.env
 
 hash_of() { find "$@" -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -c1-16; }
-export TSDPROXY_CONFIG_HASH DSH_LR_CONFIG_HASH SUPERAGENT_SF_CONFIG_HASH DIND_CONFIG_HASH BACKUP_CONFIG_HASH
-TSDPROXY_CONFIG_HASH="$(hash_of tsdproxy/config/tsdproxy.yaml)"
-DSH_LR_CONFIG_HASH="$(hash_of config dsh-lr)"
-SUPERAGENT_SF_CONFIG_HASH="$(hash_of config superagent-sf)"
-DIND_CONFIG_HASH="$(hash_of dind)"
-BACKUP_CONFIG_HASH="$(hash_of backup)"
+# In .env, which Compose reads by itself, so that a `docker compose up -d` typed
+# by hand in the VM sees the same labels and does not recreate everything.
+cat > .env <<ENV
+# Written by scripts/deploy-remote.sh at every deploy.
+TSDPROXY_CONFIG_HASH=$(hash_of tsdproxy/config/tsdproxy.yaml)
+DSH_LR_CONFIG_HASH=$(hash_of config dsh-lr)
+SUPERAGENT_SF_CONFIG_HASH=$(hash_of config superagent-sf)
+DIND_CONFIG_HASH=$(hash_of dind)
+BACKUP_CONFIG_HASH=$(hash_of backup)
+ENV
 
 docker compose config -q
-docker compose pull --quiet
-if [ "${#recreate[@]}" -gt 0 ]; then
-  echo "recreating for a changed secret: ${!recreate[*]}"
-  docker compose rm --stop --force "${!recreate[@]}"
+# Images are pinned by digest: one that is here is the right one, and a deploy
+# that brings no new image does not depend on the registries.
+docker compose pull --quiet --policy missing
+if [ -s "${pending}" ]; then
+  mapfile -t recreate < <(sort -u "${pending}")
+  echo "recreating for a changed secret: ${recreate[*]}"
+  docker compose rm --stop --force "${recreate[@]}"
 fi
 docker compose up -d --remove-orphans --wait --wait-timeout 300
+rm -f "${pending}"
 docker compose ps
 docker image prune -f >/dev/null

@@ -38,6 +38,20 @@ jobs:
             grep -Eq "^ +${name}: .* secrets\.${name} " .github/workflows/deploy.yml || { echo "deploy.yml lacks ${name}" >&2; exit 1; }
           done
 
+      - name: every service with mounted files has a config-hash label
+        run: |
+          # Without it, a change to those files is deployed but not applied.
+          docker compose config --format json | jq -r --arg here "$PWD/" '
+            (.configs // {}) as $configs | .services | to_entries[]
+            | select([.value.volumes[]?.source, (.value.configs[]?.source | $configs[.].file)]
+                     | any(. != null and startswith($here)))
+            | select(.value.labels | has("config-hash") | not) | .key' > /tmp/unlabelled
+          if [ -s /tmp/unlabelled ]; then
+            echo "no config-hash label (see scripts/deploy-remote.sh):" >&2
+            cat /tmp/unlabelled >&2
+            exit 1
+          fi
+
       - name: Superagent config folder loads
         run: |
           repository="$(yq '.config.repository' superagent-sf/config/sources/github.yaml)"
@@ -45,6 +59,7 @@ jobs:
             | jq -e --arg r "$repository" '.services["superagent-sf"].environment.DSH_SUPERAGENT_GITHUB_REPOSITORY == $r' >/dev/null \
             || { echo "compose.yaml and sources/github.yaml name different repositories" >&2; exit 1; }
           image="$(docker compose config --format json | jq -r '.services["superagent-sf"].image')"
+          for _ in 1 2 3 4; do docker pull -q "$image" && break; sleep 15; done
           docker run --rm --network none -v "$PWD/superagent-sf/config:/config:ro" --entrypoint node "$image" \
             --no-warnings /opt/dsh-superagent/lib/seed.js --check /config | tee /tmp/check.json
           jq -e '.warnings == []' /tmp/check.json >/dev/null
@@ -64,7 +79,7 @@ jobs:
       - name: yamllint
         run: |
           printf 'extends: relaxed\nrules:\n  line-length: disable\n' > /tmp/yamllint.yml
-          pipx install yamllint
+          pipx install yamllint==1.38.0
           git ls-files '*.yml' '*.yaml' | xargs yamllint -c /tmp/yamllint.yml
 
       - name: actionlint
