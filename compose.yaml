@@ -185,6 +185,42 @@ services:
       retries: 3
     restart: unless-stopped
 
+  # Encrypted nightly backup of dsh-lr to the Unraid host (README.md,
+  # "Backups"). It can add backups there but not delete any. Reads everything,
+  # so it shares no network with the other services.
+  backup:
+    image: restic/restic:0.20.0@sha256:93999df80d4ac6cb148e82d2ef1fe6a81996f17ff535e772723538211b31555a
+    entrypoint: ["/backup/run.sh"]
+    init: true
+    user: "1000:1000"
+    environment:
+      TZ: Europe/Paris
+      # A raw tailnet address: containers do not resolve MagicDNS names.
+      RESTIC_REPOSITORY: rest:http://100.96.232.97:8765/dsh-lr
+      RESTIC_REST_USERNAME: dsh-lr
+    secrets:
+      - restic_password
+      - restic_rest_password
+      - backup_healthcheck_url
+    volumes:
+      - dsh-lr-home:/dsh:ro
+      - dsh-lr-workspace:/workspace:ro
+      - ./backup:/backup:ro
+    networks:
+      - backup
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=512m,uid=1000,gid=1000
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 1g
+    labels:
+      config-hash: ${BACKUP_CONFIG_HASH:-}
+    restart: unless-stopped
+
   # Superagent maintaining louisremi/dsh-software-factory as lrb-superagent1.
   # Its settings and prompts are superagent-sf/config, mounted read-only: edit
   # them here, not in the panel. Its workers follow other people's text with
@@ -315,12 +351,19 @@ networks:
   default:
   agent:
   agent-browser:
+  backup:
 
 configs:
   ocr_config:
     file: ./superagent-sf/ocr-config.json
 
 secrets:
+  restic_password:
+    file: ./secrets/restic_password
+  restic_rest_password:
+    file: ./secrets/restic_rest_password
+  backup_healthcheck_url:
+    file: ./secrets/backup_healthcheck_url
   superagent_sf_github_client_secret:
     file: ./secrets/superagent_sf_github_client_secret
   superagent_sf_gh_token:

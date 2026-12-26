@@ -10,6 +10,7 @@ Deployment of a [DSH Software Factory](https://github.com/louisremi/dsh-software
 | `superagent-sf` | Superagent maintaining louisremi/dsh-software-factory as `lrb-superagent1`, https://superagent-sf.tail668c20.ts.net | runc |
 | `dind` | its Docker daemon | Kata microVM |
 | `browser` | its isolated headless browser | runc |
+| `backup` | nightly encrypted backup of `dsh-lr` | runc |
 | `tsdproxy` | publishes the web UIs on the tailnet | runc |
 
 ## Changing something
@@ -40,6 +41,8 @@ Never give `lrb-superagent1` write access to this repository: it could change it
 | `SUPERAGENT_SF_GH_TOKEN` | classic token of `lrb-superagent1`: `repo`, `read:org`, `notifications` |
 | `DEEPSEEK_API_KEY`, `R9700_API_KEY`, `LLAMA_API_KEY` | model routes ([config/providers.patch.yml](config/providers.patch.yml)) |
 | `SHODH_API_KEY` | `shodh-memory` and its plugin |
+| `RESTIC_PASSWORD`, `RESTIC_REST_PASSWORD` | `backup`: encryption, and access to the server on the host |
+| `BACKUP_HEALTHCHECK_URL` | `backup`: healthchecks.io ping URL |
 | `TSDPROXY_AUTHKEY` | tsdproxy, to register its tailnet nodes |
 | `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET` | the deploy job only |
 
@@ -47,13 +50,35 @@ To rotate one, update it and run the deploy workflow by hand.
 
 ## Backups
 
-`shodh-memory` only. Every night at 01:30 the Unraid host fetches [scripts/shodh-export.sh](scripts/shodh-export.sh) over SSH: it makes a fresh backup of every user, keeps the last 7, and streams them. The host then ships them to S3. Its key can run nothing else: in the VM's `~/.ssh/authorized_keys` it starts with `restrict,command="/home/ubuntu/dsh-stack/scripts/shodh-export.sh"`.
+### Harness and workspace
+
+The `backup` service sends an encrypted [restic](https://restic.net) backup of the `dsh-lr` home (sessions, settings, logins) and workspace to the Unraid host every night at 00:45. Its access is append-only: it cannot delete backups. The host keeps 7 daily, 5 weekly and 12 monthly ones, and copies them to S3 at 02:00. [backup/excludes.txt](backup/excludes.txt) lists what is left out, all `.tmp` folders among it.
+
+**Without the restic password nothing can be restored.** It is in the `RESTIC_PASSWORD` secret, which GitHub never shows again, and on the host in `/mnt/user/system/duplicity/dsh-backup/restic_password`. Keep a copy in a password manager.
+
+In the VM's `~/dsh-stack`:
+
+```sh
+docker compose exec backup /backup/run.sh once     # back up now
+docker compose exec backup sh                      # then, to look at or restore from backups:
+  export RESTIC_PASSWORD_FILE=/run/secrets/restic_password RESTIC_CACHE_DIR=/tmp/restic
+  export RESTIC_REST_PASSWORD="$(cat /run/secrets/restic_rest_password)"
+  restic snapshots
+  restic find 'name-of-the-file'
+  restic restore latest --include /workspace/some/folder --target /tmp/restore
+```
+
+`/tmp` in that container holds 512 MB. For more, run restic with a target volume of your own.
+
+The Superagent is not backed up: its settings are in this repository, and only its Ticket history would be lost.
+
+### shodh
+
+Every night at 01:30 the Unraid host fetches [scripts/shodh-export.sh](scripts/shodh-export.sh) over SSH: it makes a fresh backup of every user, keeps the last 7, and streams them. The host then ships them to S3. Its key can run nothing else: in the VM's `~/.ssh/authorized_keys` it starts with `restrict,command="/home/ubuntu/dsh-stack/scripts/shodh-export.sh"`.
 
 The host uses the VM's LAN address, so keep it stable with a DHCP reservation.
 
 To restore, put the `backups/` folder into the `shodh-data` volume, owned by uid 1000, start `shodh-memory`, and for each user `POST /api/backup/restore` with `{"user_id": "…", "backup_id": N}`. Then restart it.
-
-The Harness homes and workspaces are **not** backed up.
 
 ## One-time setup
 
