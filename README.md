@@ -45,6 +45,16 @@ Never give `lrb-superagent1` write access to this repository: it could change it
 
 To rotate one, update it and run the deploy workflow by hand.
 
+## Backups
+
+`shodh-memory` only. Every night at 01:30 the Unraid host fetches [scripts/shodh-export.sh](scripts/shodh-export.sh) over SSH: it makes a fresh backup of every user, keeps the last 7, and streams them. The host then ships them to S3. Its key can run nothing else: in the VM's `~/.ssh/authorized_keys` it starts with `restrict,command="/home/ubuntu/dsh-stack/scripts/shodh-export.sh"`.
+
+The host uses the VM's LAN address, so keep it stable with a DHCP reservation.
+
+To restore, put the `backups/` folder into the `shodh-data` volume, owned by uid 1000, start `shodh-memory`, and for each user `POST /api/backup/restore` with `{"user_id": "…", "backup_id": N}`. Then restart it.
+
+The Harness homes and workspaces are **not** backed up.
+
 ## One-time setup
 
 1. **VM**, as root on the Unraid host: `SSH_PUBKEY="ssh-ed25519 …" ./host/create-vm.sh`. Then in the VM: `sudo SWAP_SIZE=4G ./host/setup-swap.sh` and `sudo ./host/install-kata.sh`, which fails unless the guest kernel differs from the VM's.
