@@ -18,6 +18,9 @@ declare -A FILE=(
   [R9700_API_KEY]=secrets/r9700_api_key
   [LLAMA_API_KEY]=secrets/llama_api_key
   [SHODH_API_KEY]=secrets/shodh_api_key
+  [RESTIC_PASSWORD]=secrets/restic_password
+  [RESTIC_REST_PASSWORD]=secrets/restic_rest_password
+  [BACKUP_HEALTHCHECK_URL]=secrets/backup_healthcheck_url
   [TSDPROXY_AUTHKEY]=tsdproxy/config/authkey
 )
 declare -A SERVICES=(
@@ -28,6 +31,9 @@ declare -A SERVICES=(
   [R9700_API_KEY]="dsh-lr"
   [LLAMA_API_KEY]="dsh-lr"
   [SHODH_API_KEY]="dsh-lr"
+  [RESTIC_PASSWORD]="backup"
+  [RESTIC_REST_PASSWORD]="backup"
+  [BACKUP_HEALTHCHECK_URL]="backup"
   [TSDPROXY_AUTHKEY]="tsdproxy"
 )
 
@@ -57,11 +63,12 @@ done
 printf 'SHODH_API_KEYS=%s\n' "$(cat secrets/shodh_api_key)" > secrets/shodh.env
 
 hash_of() { find "$@" -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -c1-16; }
-export TSDPROXY_CONFIG_HASH DSH_LR_CONFIG_HASH SUPERAGENT_SF_CONFIG_HASH DIND_CONFIG_HASH
+export TSDPROXY_CONFIG_HASH DSH_LR_CONFIG_HASH SUPERAGENT_SF_CONFIG_HASH DIND_CONFIG_HASH BACKUP_CONFIG_HASH
 TSDPROXY_CONFIG_HASH="$(hash_of tsdproxy/config/tsdproxy.yaml)"
 DSH_LR_CONFIG_HASH="$(hash_of config dsh-lr)"
 SUPERAGENT_SF_CONFIG_HASH="$(hash_of config superagent-sf)"
 DIND_CONFIG_HASH="$(hash_of dind)"
+BACKUP_CONFIG_HASH="$(hash_of backup)"
 
 docker compose config -q
 docker compose pull --quiet

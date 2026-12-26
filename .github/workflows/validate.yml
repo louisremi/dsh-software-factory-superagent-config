@@ -59,7 +59,7 @@ jobs:
           done
 
       - name: shellcheck
-        run: shellcheck host/*.sh scripts/*.sh dind/*.sh
+        run: shellcheck backup/*.sh host/*.sh scripts/*.sh dind/*.sh
 
       - name: yamllint
         run: |

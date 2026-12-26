@@ -45,7 +45,7 @@ jobs:
       - name: Sync managed files
         run: |
           rsync -aR --delete -e "ssh -o StrictHostKeyChecking=accept-new" \
-            compose.yaml config dsh-lr superagent-sf dind scripts tsdproxy/config/tsdproxy.yaml \
+            compose.yaml config dsh-lr superagent-sf backup dind scripts tsdproxy/config/tsdproxy.yaml \
             "${VM}:${STACK_DIR}/"
 
       - name: Deploy
@@ -57,6 +57,9 @@ jobs:
           R9700_API_KEY: ${{ secrets.R9700_API_KEY }}
           LLAMA_API_KEY: ${{ secrets.LLAMA_API_KEY }}
           SHODH_API_KEY: ${{ secrets.SHODH_API_KEY }}
+          RESTIC_PASSWORD: ${{ secrets.RESTIC_PASSWORD }}
+          RESTIC_REST_PASSWORD: ${{ secrets.RESTIC_REST_PASSWORD }}
+          BACKUP_HEALTHCHECK_URL: ${{ secrets.BACKUP_HEALTHCHECK_URL }}
           TSDPROXY_AUTHKEY: ${{ secrets.TSDPROXY_AUTHKEY }}
         run: |
           # Secrets travel on SSH stdin as NAME=BASE64, never on a command line.

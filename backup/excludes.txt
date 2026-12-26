@@ -1,0 +1,20 @@
+# Can be downloaded or built again.
+node_modules
+.venv
+venv
+.pylibs
+bb-venv
+__pycache__
+.cache
+.npm
+.pnpm-store
+*.gguf
+*.safetensors
+# Scratch space, downloads included.
+.tmp
+# The Harness's own caches and downloaded models.
+/dsh/npm-cache
+/dsh/pnpm-store
+/dsh/cache
+/dsh/chrome-profile
+/dsh/speech-to-text
