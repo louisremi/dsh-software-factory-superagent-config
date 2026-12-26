@@ -1,0 +1,43 @@
+# Model routes (dsh --patch overlay). Replaces the whole llm-pi-ai config, so a
+# provider added in the UI has no effect: add it here.
+# Raw tailnet addresses: containers do not resolve MagicDNS names.
+- id: llm-pi-ai
+  name: "@deepseek-ai/dsh-llm-pi-ai"
+  config:
+    providers:
+      halogen-evo-x2:
+        displayName: Halogen (evo-x2)
+        api: openai-completions
+        baseURL: http://100.101.235.30:8731/v1
+        apiKeyEnv: HALOGEN_API_KEY
+        timeoutMs: 600000
+        models:
+          - id: halogen-qwen3.8-flash-next
+            name: Qwen3.8 Flash Next (evo-x2)
+            contextWindow: 262144
+            maxTokens: 65536
+            reasoningEfforts: { "off": none, low: low, medium: medium, xhigh: xhigh }
+      r9700-dual:
+        displayName: Radiance (dual-R9700)
+        api: openai-completions
+        baseURL: http://100.123.169.10:8004/v1
+        apiKeyEnv: R9700_API_KEY
+        timeoutMs: 1200000
+        models:
+          - id: qwen3.8-flash-next
+            name: Qwen3.8 Flash Next (dual-R9700)
+            contextWindow: 262144
+            maxTokens: 65536
+            reasoningEfforts: { "off": none, low: low, medium: medium, xhigh: xhigh }
+      # On nasbrico itself, over the LAN.
+      llamacpp-rdna:
+        displayName: nasbrico RDNA iGPU
+        api: openai-completions
+        baseURL: http://192.168.1.60:8190/v1
+        apiKeyEnv: LLAMA_API_KEY
+        timeoutMs: 600000
+        models:
+          - id: Qwen3.6-35B-A3B-MTP-Q4_K_M
+            name: Qwen3.6-35B-A3B-MTP Q4_K_M (RDNA iGPU)
+            contextWindow: 65536
+            maxTokens: 32768

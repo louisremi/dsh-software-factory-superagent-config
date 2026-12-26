@@ -1,0 +1,30 @@
+# Settings of the @louisremi/dsh-shodh-memory plugin (dsh --patch overlay). A
+# patch replaces the whole `config`: restate every field you want to keep.
+- id: shodh-memory
+  config:
+    baseUrl: http://shodh-memory:3030
+    apiKeyEnv: SHODH_API_KEY
+    # One tenant for every project; existing memories live under this id.
+    userIdScope: global
+    userId: dsh-workspace
+    requestTimeoutMs: 3000
+    recallTimeoutMs: 1500
+    captureTimeoutMs: 4000
+    failureThreshold: 3
+    failureCooldownMs: 30000
+    tools: { save: true, search: true, forget: true }
+    autoRecall:
+      enabled: true
+      maxChars: 1200
+      maxResults: 5
+      minPromptChars: 12
+      reuseGapTurns: 8
+      queryChars: 500
+    autoCapture:
+      enabled: true
+      userPrompts: true
+      toolErrors: true
+      assistantReplies: false
+      maxChars: 900
+      minChars: 24
+    promptSection: true

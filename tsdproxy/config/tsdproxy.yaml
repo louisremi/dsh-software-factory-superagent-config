@@ -1,0 +1,17 @@
+defaultProxyProvider: default
+docker:
+  local:
+    host: unix:///var/run/docker.sock
+    targetHostname: host.docker.internal
+    tryDockerInternalNetwork: true
+    defaultProxyProvider: default
+tailscale:
+  providers:
+    default:
+      authKey: ""
+      authKeyFile: /config/authkey
+      controlUrl: https://controlplane.tailscale.com
+  dataDir: /data/
+http:
+  hostname: localhost
+  port: 8080
