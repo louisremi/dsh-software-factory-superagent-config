@@ -72,7 +72,7 @@ To rotate one, update it and run the deploy workflow by hand.
    ```
 3. **Join the VM:** `sudo tailscale up --ssh --advertise-tags=tag:dsh-vm`, then open the link it prints.
 4. **Tailscale credentials:** an OAuth client (scope *Auth Keys* write only, tag `tag:ci-sf`) for the deploy job, and a reusable auth key with tag `tag:dsh-web` for tsdproxy. The auth key expires after 90 days at most. Web UIs already registered keep working; renew the key before adding a new one or after losing the `tsdproxy-data` volume.
-5. **Sign-in:** a GitHub App per web UI with no permissions, no webhook and the callback `https://<name>.tail668c20.ts.net/auth/github/callback`. Its client ID goes in `compose.yaml`, its client secret in the secrets.
+5. **Sign-in:** a GitHub App per web UI with no permissions, no webhook and the callback `https://<name>.tail668c20.ts.net/auth/github/callback`. Leave *Allow wildcard matching* off: a link that prefills the form switches it on. Its client ID goes in `compose.yaml`, its client secret in the secrets.
 6. **GitHub:** environment `production` limited to `main`, with the secrets above, and a ruleset on `main` requiring a pull request and the `validate` check.
 7. **Data:** the `dsh-lr-home` and `dsh-lr-workspace` volumes must belong to uid 1000 before `dsh-lr` starts, since `DSH_HOME` is not the image's default. `shodh-data` too.
 
