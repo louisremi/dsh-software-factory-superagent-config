@@ -99,6 +99,8 @@ To restore, put the `backups/` folder into the `shodh-data` volume, owned by uid
      // Model servers: a tagged machine has none of its owner's access.
      { "src": ["tag:dsh-vm"], "dst": ["100.101.235.30"], "ip": ["tcp:8731"] },
      { "src": ["tag:dsh-vm"], "dst": ["100.123.169.10"], "ip": ["tcp:8004"] },
+     // Backup server on the Unraid host.
+     { "src": ["tag:dsh-vm"], "dst": ["100.96.232.97"], "ip": ["tcp:8765"] },
    ],
    "ssh": [
      { "action": "accept", "src": ["tag:ci-sf"],       "dst": ["tag:dsh-vm"], "users": ["ubuntu"] },
