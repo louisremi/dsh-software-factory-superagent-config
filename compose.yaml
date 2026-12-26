@@ -5,6 +5,7 @@
 # upstream-tag: 0.4.0-alpha.1-r1-augmented.2
 #
 # https://dsh-lr.tail668c20.ts.net -> dsh-lr:3080
+# https://superagent-sf.tail668c20.ts.net -> superagent-sf:3080
 #
 # `config-hash` labels: scripts/deploy-remote.sh fills them with a hash of the
 # files a service mounts, so Compose recreates it when one changes. Compose
@@ -24,6 +25,7 @@ services:
       - "host.docker.internal:host-gateway"
     networks:
       - default
+      - agent
     labels:
       config-hash: ${TSDPROXY_CONFIG_HASH:-}
     restart: unless-stopped
@@ -117,7 +119,7 @@ services:
   # upstream). `privileged` stays false on purpose: the capabilities act on the
   # guest kernel, and privileged would hand host disks to the guest.
   # dind-guard.sh keeps inner containers off the Compose network.
-  dind-dsh:
+  dind-dsh: &kata-dind
     image: docker.io/library/docker:29.10.2-dind@sha256:2e5afaf0dca61bfd7da2939d4d446772b9fdcd2f9da0d18a4613d4a454dfb30c
     runtime: kata
     privileged: false
@@ -183,7 +185,146 @@ services:
       retries: 3
     restart: unless-stopped
 
+  # Superagent maintaining louisremi/dsh-software-factory as lrb-superagent1.
+  # Its settings and prompts are superagent-sf/config, mounted read-only: edit
+  # them here, not in the panel. Its workers follow other people's text with
+  # full access inside the container, so it gets no secret it can do without,
+  # and no network shared with dsh-lr or shodh-memory.
+  superagent-sf:
+    image: docker.io/louisremi/dsh-software-factory:0.4.0-alpha.1-r1-bwrap.1-superagent-augmented.2@sha256:6db7a17b998b324a375d9d8aed757215d8f37a8f398ed4296978c91d29c4e0fa
+    command:
+      - web
+      - --patch
+      - /opt/deepseek-harness/plugins/dsh-always-on/cordis.patch.yml
+      - --patch
+      - /opt/deepseek-harness/web.cordis.patch.yml
+      - --patch
+      - /opt/stack/providers.patch.yml
+      - --patch
+      - /opt/stack/default-model.patch.yml
+      - --no-open
+      - --trusted-host
+      - superagent-sf.tail668c20.ts.net
+    environment:
+      TZ: Europe/Paris
+      DSH_TELEMETRY_DISABLED: "1"
+      DSH_DESKTOP_ENABLED: "0"
+      DSH_ALWAYS_ON: "1"
+      HOME: /workspace
+      DSH_BROWSER_CDP_URL: ws://browser:8787/devtools/browser
+      DSH_WEB_RELAY_INTERFACE: eth0
+      DEEPSEEK_API_KEY_FILE: /run/secrets/deepseek_api_key
+      HALOGEN_API_KEY: unused
+      OCR_HOME: /opt/ocr
+      DSH_SUPERAGENT_TRUSTED_HOSTS: superagent-sf.tail668c20.ts.net
+      DSH_SUPERAGENT_CONFIG_DIR: /opt/superagent/config
+      DSH_SUPERAGENT_CONFIG_READONLY: "true"
+      # Only clones the repository. The settings are in the config folder.
+      DSH_SUPERAGENT_GITHUB_REPOSITORY: louisremi/dsh-software-factory
+      DSH_SUPERAGENT_GH_TOKEN_FILE: /run/secrets/superagent_sf_gh_token
+      DSH_GITHUB_AUTH_CLIENT_ID: Iv23libluhcKy7erFKXe
+      DSH_GITHUB_AUTH_CLIENT_SECRET_FILE: /run/secrets/superagent_sf_github_client_secret
+      DSH_GITHUB_AUTH_PUBLIC_URL: https://superagent-sf.tail668c20.ts.net
+      DSH_GITHUB_AUTH_ALLOWED_USERS: louisremi:39374
+      DOCKER_HOST: tcp://dind:2376
+      DOCKER_TLS_VERIFY: "1"
+      DOCKER_CERT_PATH: /certs/client
+    secrets:
+      - superagent_sf_github_client_secret
+      - superagent_sf_gh_token
+      - deepseek_api_key
+    configs:
+      - source: ocr_config
+        target: /opt/ocr/config.json
+    # The web port listens on eth0 only, which must be `agent`, where tsdproxy
+    # is. Compose's `priority` does not decide that, so name the interfaces.
+    networks:
+      agent:
+        interface_name: eth0
+        gw_priority: 100
+      agent-browser:
+        interface_name: eth1
+    volumes:
+      - superagent-sf-home:/home/node/.dsh
+      - superagent-sf-workspace:/workspace
+      - dind-certs-client:/certs/client:ro
+      - ./superagent-sf/config:/opt/superagent/config:ro
+      - ./superagent-sf/default-model.patch.yml:/opt/stack/default-model.patch.yml:ro
+      - ./config/providers.patch.yml:/opt/stack/providers.patch.yml:ro
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=512m
+    shm_size: "1gb"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 1024
+    mem_limit: 4g
+    cpus: 4
+    # Lets running workers finish their turn when a config change restarts it.
+    stop_grace_period: 2m
+    restart: unless-stopped
+    healthcheck: *web-healthcheck
+    labels:
+      tsdproxy.enable: "true"
+      tsdproxy.name: superagent-sf
+      tsdproxy.port.1: "443/https:3080/http"
+      config-hash: ${SUPERAGENT_SF_CONFIG_HASH:-}
+    depends_on:
+      dind:
+        condition: service_healthy
+      browser:
+        condition: service_started
+
+  # Docker daemon for superagent-sf only, never shared with dsh-lr.
+  dind:
+    <<: *kata-dind
+    environment:
+      DOCKER_TLS_CERTDIR: /certs
+      DOCKER_TLS_SAN: DNS:dind
+      DSH_DIND_KATA_DISK_SIZE: 40G
+    volumes:
+      - ./dind/dind-kata-entrypoint.sh:/usr/local/bin/dind-kata-entrypoint.sh:ro
+      - ./dind/dind-guard.sh:/usr/local/bin/dind-guard.sh:ro
+      - dind-certs-ca:/certs/ca
+      - dind-certs-client:/certs/client
+      - dind-kata-data:/var/lib/docker-backing
+      - superagent-sf-workspace:/workspace
+    networks:
+      - agent
+
+  # Headless browser for superagent-sf. Its CDP port has no authentication:
+  # its own network is the only access control.
+  browser:
+    image: ghcr.io/cloudflare/kitesurf:2026.12.6@sha256:b1ed80b6084056fc5901d3d63eda8853cecde3d21e3cedea02582c4b3e4bf88d
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 1g
+    networks:
+      - agent-browser
+    restart: unless-stopped
+
+networks:
+  default:
+  agent:
+  agent-browser:
+
+configs:
+  ocr_config:
+    file: ./superagent-sf/ocr-config.json
+
 secrets:
+  superagent_sf_github_client_secret:
+    file: ./secrets/superagent_sf_github_client_secret
+  superagent_sf_gh_token:
+    file: ./secrets/superagent_sf_gh_token
   dsh_lr_github_client_secret:
     file: ./secrets/dsh_lr_github_client_secret
   deepseek_api_key:
@@ -197,6 +338,11 @@ secrets:
 
 volumes:
   tsdproxy-data:
+  superagent-sf-home:
+  superagent-sf-workspace:
+  dind-certs-ca:
+  dind-certs-client:
+  dind-kata-data:
   dsh-lr-home:
   dsh-lr-workspace:
   dind-dsh-certs-ca:

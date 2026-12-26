@@ -45,12 +45,14 @@ jobs:
       - name: Sync managed files
         run: |
           rsync -aR --delete -e "ssh -o StrictHostKeyChecking=accept-new" \
-            compose.yaml config dsh-lr dind scripts tsdproxy/config/tsdproxy.yaml \
+            compose.yaml config dsh-lr superagent-sf dind scripts tsdproxy/config/tsdproxy.yaml \
             "${VM}:${STACK_DIR}/"
 
       - name: Deploy
         env:
           DSH_LR_GITHUB_CLIENT_SECRET: ${{ secrets.DSH_LR_GITHUB_CLIENT_SECRET }}
+          SUPERAGENT_SF_GITHUB_CLIENT_SECRET: ${{ secrets.SUPERAGENT_SF_GITHUB_CLIENT_SECRET }}
+          SUPERAGENT_SF_GH_TOKEN: ${{ secrets.SUPERAGENT_SF_GH_TOKEN }}
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
           R9700_API_KEY: ${{ secrets.R9700_API_KEY }}
           LLAMA_API_KEY: ${{ secrets.LLAMA_API_KEY }}

@@ -1,0 +1,11 @@
+{
+  "provider": "harness",
+  "custom_providers": {
+    "harness": {
+      "url": "https://api.deepseek.com",
+      "protocol": "openai",
+      "model": "deepseek-flash",
+      "api_key_cmd": "cat /run/secrets/deepseek_api_key"
+    }
+  }
+}
