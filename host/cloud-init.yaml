@@ -29,7 +29,13 @@ write_files:
         "log-driver": "json-file",
         "log-opts": { "max-size": "20m", "max-file": "5" }
       }
+  # A panicked VM reboots instead of hanging.
+  - path: /etc/sysctl.d/90-panic.conf
+    content: |
+      kernel.panic = 10
+      kernel.panic_on_oops = 1
 runcmd:
+  - sysctl -p /etc/sysctl.d/90-panic.conf
   - systemctl enable --now qemu-guest-agent
   - install -m 0755 -d /etc/apt/keyrings
   - curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
