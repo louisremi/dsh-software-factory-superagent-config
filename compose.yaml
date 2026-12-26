@@ -222,7 +222,7 @@ services:
       # Only clones the repository. The settings are in the config folder.
       DSH_SUPERAGENT_GITHUB_REPOSITORY: louisremi/dsh-software-factory
       DSH_SUPERAGENT_GH_TOKEN_FILE: /run/secrets/superagent_sf_gh_token
-      DSH_GITHUB_AUTH_CLIENT_ID: REPLACE_ME_SUPERAGENT_SF_CLIENT_ID
+      DSH_GITHUB_AUTH_CLIENT_ID: Iv23libluhcKy7erFKXe
       DSH_GITHUB_AUTH_CLIENT_SECRET_FILE: /run/secrets/superagent_sf_github_client_secret
       DSH_GITHUB_AUTH_PUBLIC_URL: https://superagent-sf.tail668c20.ts.net
       DSH_GITHUB_AUTH_ALLOWED_USERS: louisremi:39374
