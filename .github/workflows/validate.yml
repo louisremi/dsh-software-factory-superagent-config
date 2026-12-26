@@ -54,7 +54,7 @@ jobs:
           tag="$(sed -n 's/^# upstream-tag: //p' compose.yaml)"
           [ -n "$tag" ] || { echo "no '# upstream-tag:' line in compose.yaml" >&2; exit 1; }
           for f in dind/dind-guard.sh dind/dind-kata-entrypoint.sh; do
-            curl -fsSL "https://raw.githubusercontent.com/louisremi/dsh-software-factory/${tag}/${f}" -o /tmp/upstream.sh
+            curl -fsSL --retry 5 --retry-all-errors "https://raw.githubusercontent.com/louisremi/dsh-software-factory/${tag}/${f}" -o /tmp/upstream.sh
             diff -u /tmp/upstream.sh "$f"
           done
 
@@ -69,5 +69,5 @@ jobs:
 
       - name: actionlint
         run: |
-          bash <(curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.12/scripts/download-actionlint.bash) 1.7.12
+          bash <(curl -fsSL --retry 5 --retry-all-errors https://raw.githubusercontent.com/rhysd/actionlint/v1.7.12/scripts/download-actionlint.bash) 1.7.12
           ./actionlint
