@@ -16,6 +16,9 @@
 #           new ones and starts the old ones again. The old volumes are only
 #           ever read. On success it retires the old services in their Compose
 #           file, which Unraid starts again at boot.
+#
+# Both replace what is in the VM's volumes, so both refuse to run once the old
+# containers are stopped or retired: the VM then holds the live data.
 set -euo pipefail
 
 mode="${1:-}"
@@ -70,6 +73,18 @@ verify() {
     [ "${here}" = "${there}" ] || { echo "file counts differ" >&2; return 1; }
   done
 }
+
+# Before anything is stopped or copied. A failed final starts the old containers
+# again, so it can be retried.
+for container in "${OLD_CONTAINERS[@]}"; do
+  state="$(docker inspect -f '{{.State.Running}} {{.HostConfig.RestartPolicy.Name}}' "${container}")" || state="missing"
+  case "${state}" in
+    "true no"|"true ") ;;
+    "true "*) continue ;;
+  esac
+  echo "refusing to run: ${container} is not in service here (running, restart policy: ${state}). After the cutover, this would overwrite the live data in the VM." >&2
+  exit 1
+done
 
 if [ "${mode}" = rehearse ]; then
   vm "cd dsh-stack && if [ -f compose.yaml ]; then docker compose stop ${NEW_SERVICES[*]} 2>/dev/null || true; fi"
