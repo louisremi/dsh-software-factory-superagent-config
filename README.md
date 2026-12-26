@@ -13,7 +13,7 @@ The Superagent (`superagent-sf`) is added by a second pull request.
 
 ## Changing something
 
-Open a pull request. Merging it into `main` runs [deploy.yml](.github/workflows/deploy.yml): it validates, joins the tailnet as `tag:ci`, copies the files to `/home/ubuntu/dsh-stack` over Tailscale SSH, and runs [scripts/deploy-remote.sh](scripts/deploy-remote.sh). Only services whose definition, mounted files or secrets changed restart. To roll back, revert the commit.
+Open a pull request. Merging it into `main` runs [deploy.yml](.github/workflows/deploy.yml): it validates, joins the tailnet as `tag:ci-sf`, copies the files to `/home/ubuntu/dsh-stack` over Tailscale SSH, and runs [scripts/deploy-remote.sh](scripts/deploy-remote.sh). Only services whose definition, mounted files or secrets changed restart. To roll back, revert the commit.
 
 Changes to `README.md`, `docs/` and `host/` do not deploy.
 
@@ -36,13 +36,13 @@ To rotate one, update it and run the deploy workflow by hand.
 
    ```jsonc
    "tagOwners": {
-     "tag:ci":      ["autogroup:admin"],
+     "tag:ci-sf":   ["autogroup:admin"],
      "tag:dsh-vm":  ["autogroup:admin"],
      "tag:dsh-web": ["autogroup:admin"],
    },
    "grants": [
      // Not needed while the policy still allows everything to everyone.
-     { "src": ["tag:ci"],           "dst": ["tag:dsh-vm"],  "ip": ["tcp:22"] },
+     { "src": ["tag:ci-sf"],        "dst": ["tag:dsh-vm"],  "ip": ["tcp:22"] },
      { "src": ["autogroup:member"], "dst": ["tag:dsh-web"], "ip": ["tcp:443"] },
      { "src": ["autogroup:admin"],  "dst": ["tag:dsh-vm"],  "ip": ["tcp:22"] },
      // Model servers: a tagged machine has none of its owner's access.
@@ -50,12 +50,12 @@ To rotate one, update it and run the deploy workflow by hand.
      { "src": ["tag:dsh-vm"], "dst": ["100.123.169.10"], "ip": ["tcp:8004"] },
    ],
    "ssh": [
-     { "action": "accept", "src": ["tag:ci"],          "dst": ["tag:dsh-vm"], "users": ["ubuntu"] },
+     { "action": "accept", "src": ["tag:ci-sf"],       "dst": ["tag:dsh-vm"], "users": ["ubuntu"] },
      { "action": "accept", "src": ["autogroup:admin"], "dst": ["tag:dsh-vm"], "users": ["ubuntu"] },
    ],
    ```
 3. **Join the VM:** `sudo tailscale up --ssh --advertise-tags=tag:dsh-vm`, then open the link it prints.
-4. **Tailscale credentials:** an OAuth client (scopes *Devices: Core* write and *Auth Keys* write, tag `tag:ci`) for the deploy job, and a reusable auth key with tag `tag:dsh-web` for tsdproxy.
+4. **Tailscale credentials:** an OAuth client (scopes *Devices: Core* write and *Auth Keys* write, tag `tag:ci-sf`) for the deploy job, and a reusable auth key with tag `tag:dsh-web` for tsdproxy.
 5. **Sign-in:** a GitHub App per web UI with no permissions, no webhook and the callback `https://<name>.tail668c20.ts.net/auth/github/callback`. Its client ID goes in `compose.yaml`, its client secret in the secrets.
 6. **GitHub:** environment `production` limited to `main`, with the secrets above, and a ruleset on `main` requiring a pull request and the `validate` check.
 7. **Data:** the `dsh-lr-home` and `dsh-lr-workspace` volumes must belong to uid 1000 before `dsh-lr` starts, since `DSH_HOME` is not the image's default. `shodh-data` too.
