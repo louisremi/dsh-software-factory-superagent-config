@@ -7,9 +7,12 @@
 #
 # rehearse: copies while the old containers run. Good for testing only: a
 #           database copied while in use may be inconsistent.
+#           Never start dsh-lr online on such a copy: it shares the logins
+#           and schedules of the harness still running.
 # final:    stops the old containers, copies again (only the differences),
-#           checks, and starts the new ones. On any failure it starts the old
-#           ones again. The old volumes are only ever read.
+#           checks, moves the profile to dsh 0.4 plugins, and starts the new
+#           ones. Needs the stack deployed once. On any failure it starts the
+#           old ones again. The old volumes are only ever read.
 set -euo pipefail
 
 mode="${1:-}"
@@ -78,6 +81,7 @@ vm "cd dsh-stack && docker compose stop ${NEW_SERVICES[*]}"
 docker stop --time 60 "${OLD_CONTAINERS[@]}"
 copy_all
 verify
+vm "cd dsh-stack && docker compose run --rm --no-deps -T -e NPM_CONFIG_CACHE=/dsh/npm-cache -v ./dsh-lr/upgrade-profile.sh:/upgrade-profile.sh:ro --entrypoint sh dsh-lr /upgrade-profile.sh" </dev/null
 vm "cd dsh-stack && docker compose start --wait --wait-timeout 300 ${NEW_SERVICES[*]}"
 trap - ERR
 # Survives a reboot of the host: these must not come back beside the new ones.
