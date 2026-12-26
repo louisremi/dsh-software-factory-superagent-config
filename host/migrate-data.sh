@@ -7,12 +7,15 @@
 #
 # rehearse: copies while the old containers run. Good for testing only: a
 #           database copied while in use may be inconsistent.
-#           Never start dsh-lr online on such a copy: it shares the logins
-#           and schedules of the harness still running.
+#           Stops the new services if the stack is deployed, and leaves them
+#           down: never start dsh-lr online on such a copy, it shares the
+#           logins and schedules of the harness still running.
 # final:    stops the old containers, copies again (only the differences),
 #           checks, moves the profile to dsh 0.4 plugins, and starts the new
-#           ones. Needs the stack deployed once. On any failure it starts the
-#           old ones again. The old volumes are only ever read.
+#           ones. Needs the stack deployed once. On any failure it stops the
+#           new ones and starts the old ones again. The old volumes are only
+#           ever read. On success it retires the old services in their Compose
+#           file, which Unraid starts again at boot.
 set -euo pipefail
 
 mode="${1:-}"
@@ -20,7 +23,10 @@ case "${mode}" in rehearse|final) ;; *) echo "usage: $0 rehearse|final" >&2; exi
 : "${VM:?}" "${VM_KEY:?}"
 
 OLD_CONTAINERS=(deepseek-harness shodh-memory)
-NEW_SERVICES=(dsh-lr shodh-memory)
+# dind-dsh too: its containers can write to the workspace being copied.
+NEW_SERVICES=(dsh-lr dind-dsh shodh-memory)
+OLD_COMPOSE="${OLD_COMPOSE:-/mnt/user/appdata/compose-manager/local-ai/docker-compose.yml}"
+RETIRE=(deepseek-harness-init deepseek-harness shodh-memory-init shodh-memory)
 VOLUMES=/var/lib/docker/volumes
 TOOLS=/mnt/cache/appdata/deepseek-harness-container/tools
 OLD_WORKSPACE=/mnt/cache/workspace
@@ -71,19 +77,42 @@ if [ "${mode}" = rehearse ]; then
   exit 0
 fi
 
+# Keeps the old services from starting beside the new ones. Only warns: the new
+# ones already serve by then.
+retire_old() {
+  local backup names
+  backup="${OLD_COMPOSE}.bak-retire-harness-$(date +%Y%m%d-%H%M%S)"
+  names="$(IFS='|'; echo "${RETIRE[*]}")"
+  cp -p "${OLD_COMPOSE}" "${backup}" \
+    && awk -v re="^  (${names}):\$" '{ print } $0 ~ re {
+         print "    # Retired: runs in the dsh-factory VM (github.com/louisremi/dsh-software-factory-superagent-config)."
+         print "    profiles: [\"retired\"]" }' "${backup}" > "${OLD_COMPOSE}" \
+    && docker compose -f "${OLD_COMPOSE}" config -q \
+    && ! docker compose -f "${OLD_COMPOSE}" config --services | grep -xE "${names}" \
+    && docker update --restart=no "${OLD_CONTAINERS[@]}" >/dev/null \
+    && return 0
+  cp -p "${backup}" "${OLD_COMPOSE}"
+  echo "WARNING: could not retire the old services in ${OLD_COMPOSE}; do it by hand before the host reboots" >&2
+}
+
+# An EXIT trap, not ERR: `set -e` inside a function skips an ERR trap.
+finished=0
 restore() {
+  [ "${finished}" = 0 ] || return 0
   echo "FAILED: starting the old containers again" >&2
   vm "cd dsh-stack && docker compose stop ${NEW_SERVICES[*]}" || true
   docker start "${OLD_CONTAINERS[@]}"
 }
-trap restore ERR
+trap restore EXIT
+trap 'exit 1' HUP INT TERM
+
+echo "started $(date)"
 vm "cd dsh-stack && docker compose stop ${NEW_SERVICES[*]}"
-docker stop --time 60 "${OLD_CONTAINERS[@]}"
+docker stop -t 60 "${OLD_CONTAINERS[@]}"
 copy_all
 verify
-vm "cd dsh-stack && docker compose run --rm --no-deps -T -e NPM_CONFIG_CACHE=/dsh/npm-cache -v ./dsh-lr/upgrade-profile.sh:/upgrade-profile.sh:ro --entrypoint sh dsh-lr /upgrade-profile.sh" </dev/null
+vm "cd dsh-stack && docker compose run --rm --no-deps -T -e NPM_CONFIG_CACHE=/dsh/npm-cache -v \"\$PWD/dsh-lr/upgrade-profile.sh:/upgrade-profile.sh:ro\" --entrypoint sh dsh-lr /upgrade-profile.sh" </dev/null
 vm "cd dsh-stack && docker compose start --wait --wait-timeout 300 ${NEW_SERVICES[*]}"
-trap - ERR
-# Survives a reboot of the host: these must not come back beside the new ones.
-docker update --restart=no "${OLD_CONTAINERS[@]}" >/dev/null
-echo "done: the VM serves dsh-lr and shodh-memory"
+finished=1
+retire_old
+echo "done $(date): the VM serves dsh-lr and shodh-memory"
