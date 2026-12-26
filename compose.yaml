@@ -191,7 +191,7 @@ services:
   # full access inside the container, so it gets no secret it can do without,
   # and no network shared with dsh-lr or shodh-memory.
   superagent-sf:
-    image: REPLACE_ME_SUPERAGENT_IMAGE
+    image: docker.io/louisremi/dsh-software-factory:0.4.0-alpha.1-r1-bwrap.1-superagent-augmented.2@sha256:6db7a17b998b324a375d9d8aed757215d8f37a8f398ed4296978c91d29c4e0fa
     command:
       - web
       - --patch
