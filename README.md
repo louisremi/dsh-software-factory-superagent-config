@@ -1,13 +1,13 @@
 # dsh-software-factory-superagent-config
 
-Deployment of a [DSH Software Factory](https://github.com/louisremi/dsh-software-factory) stack in a VM (`dsh-factory`) on an Unraid host, reachable from the tailnet only. This repository is public: it holds configuration and prompts, never secrets.
+Deployment of a [DSH Software Factory](https://github.com/DshSoftwareFactory/dsh-software-factory) stack in a VM (`dsh-factory`) on an Unraid host, reachable from the tailnet only. This repository is public: it holds configuration and prompts, never secrets.
 
 | Service | Role | Runtime |
 | --- | --- | --- |
 | `dsh-lr` | personal Harness, https://dsh-lr.tail668c20.ts.net | runc |
 | `dind-dsh` | its Docker daemon | Kata microVM |
 | `shodh-memory` | its memory server, not published | runc |
-| `superagent-sf` | Superagent maintaining louisremi/dsh-software-factory as `lrb-superagent1`, https://superagent-sf.tail668c20.ts.net | runc |
+| `superagent-sf` | Superagent maintaining DshSoftwareFactory/dsh-software-factory as `lrb-superagent1`, https://superagent-sf.tail668c20.ts.net | runc |
 | `dind` | its Docker daemon | Kata microVM |
 | `browser` | its isolated headless browser | runc |
 | `backup` | nightly encrypted backup of `dsh-lr` | runc |
