@@ -3,7 +3,7 @@
 # Containers (runtime-rs, QEMU) and registers the `kata` runtime in Docker,
 # keeping the other runtimes (sysbox-runc). Restarts dockerd: every container
 # restarts (restart: unless-stopped brings them back).
-# Follows docs/kata-docker.md of louisremi/dsh-software-factory.
+# Follows docs/kata-docker.md of DshSoftwareFactory/dsh-software-factory.
 #
 #   sudo ./host/install-kata.sh
 set -euo pipefail

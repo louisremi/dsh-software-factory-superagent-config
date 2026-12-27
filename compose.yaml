@@ -1,6 +1,6 @@
 # The dsh stack of the dsh-factory VM on nasbrico, tailnet only. Deployed by
 # .github/workflows/deploy.yml (README.md). Sign-in: GitHub
-# (@louisremi/dsh-github-login). Based on louisremi/dsh-software-factory at the
+# (@louisremi/dsh-github-login). Based on DshSoftwareFactory/dsh-software-factory at the
 # release below; validate.yml checks dind/*.sh against it.
 # upstream-tag: 0.4.0-alpha.1-r1-augmented.2
 #
@@ -32,7 +32,7 @@ services:
 
   # Personal Harness.
   dsh-lr:
-    image: docker.io/louisremi/dsh-software-factory:0.4.0-alpha.1-r1-augmented.2@sha256:149611c93d7ee672b536612c9b7c0e75fda7db43b5d78de7580c7fb3b23abbbb
+    image: ghcr.io/dshsoftwarefactory/dsh-software-factory:0.4.0-alpha.1-r1-augmented.2@sha256:149611c93d7ee672b536612c9b7c0e75fda7db43b5d78de7580c7fb3b23abbbb
     command:
       - web
       - --patch
@@ -221,13 +221,13 @@ services:
       config-hash: ${BACKUP_CONFIG_HASH:-}
     restart: unless-stopped
 
-  # Superagent maintaining louisremi/dsh-software-factory as lrb-superagent1.
+  # Superagent maintaining DshSoftwareFactory/dsh-software-factory as lrb-superagent1.
   # Its settings and prompts are superagent-sf/config, mounted read-only: edit
   # them here, not in the panel. Its workers follow other people's text with
   # full access inside the container, so it gets no secret it can do without,
   # and no network shared with dsh-lr or shodh-memory.
   superagent-sf:
-    image: docker.io/louisremi/dsh-software-factory:0.4.0-alpha.1-r1-bwrap.1-superagent-augmented.2@sha256:6db7a17b998b324a375d9d8aed757215d8f37a8f398ed4296978c91d29c4e0fa
+    image: ghcr.io/dshsoftwarefactory/dsh-software-factory:0.4.0-alpha.1-r1-bwrap.1-superagent-augmented.2@sha256:6db7a17b998b324a375d9d8aed757215d8f37a8f398ed4296978c91d29c4e0fa
     command:
       - web
       - --patch
@@ -256,7 +256,7 @@ services:
       DSH_SUPERAGENT_CONFIG_DIR: /opt/superagent/config
       DSH_SUPERAGENT_CONFIG_READONLY: "true"
       # Only clones the repository. The settings are in the config folder.
-      DSH_SUPERAGENT_GITHUB_REPOSITORY: louisremi/dsh-software-factory
+      DSH_SUPERAGENT_GITHUB_REPOSITORY: DshSoftwareFactory/dsh-software-factory
       DSH_SUPERAGENT_GH_TOKEN_FILE: /run/secrets/superagent_sf_gh_token
       DSH_GITHUB_AUTH_CLIENT_ID: Iv23libluhcKy7erFKXe
       DSH_GITHUB_AUTH_CLIENT_SECRET_FILE: /run/secrets/superagent_sf_github_client_secret

@@ -3,7 +3,7 @@
 enabled: true
 config:
   # Keep equal to DSH_SUPERAGENT_GITHUB_REPOSITORY in compose.yaml.
-  repository: louisremi/dsh-software-factory
+  repository: DshSoftwareFactory/dsh-software-factory
   cli: /usr/local/bin/gh
   pollSeconds: 60
   failuresBeforeError: 3
