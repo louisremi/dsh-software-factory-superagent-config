@@ -1,8 +1,8 @@
 # The dsh stack of the dsh-factory VM on nasbrico, tailnet only. Deployed by
 # .github/workflows/deploy.yml (README.md). Sign-in: GitHub
-# (@louisremi/dsh-github-login). Based on DshSoftwareFactory/dsh-software-factory at the
+# (@dsh-software-factory/dsh-github-login). Based on DshSoftwareFactory/dsh-software-factory at the
 # release below; validate.yml checks dind/*.sh against it.
-# upstream-tag: 0.4.0-alpha.1-r1-augmented.2
+# upstream-tag: 0.4.0-rc.1-r2-augmented.1
 #
 # https://dsh-lr.tail668c20.ts.net -> dsh-lr:3080
 # https://superagent-sf.tail668c20.ts.net -> superagent-sf:3080
@@ -32,7 +32,7 @@ services:
 
   # Personal Harness.
   dsh-lr:
-    image: ghcr.io/dshsoftwarefactory/dsh-software-factory:0.4.0-alpha.1-r1-augmented.2@sha256:149611c93d7ee672b536612c9b7c0e75fda7db43b5d78de7580c7fb3b23abbbb
+    image: ghcr.io/dshsoftwarefactory/dsh-software-factory:0.4.0-rc.1-r2-augmented.1@sha256:5f96bff2dae93f9814e8b908567fc1203b53423f64957963f888dba55d3dbbe7
     command:
       - web
       - --patch
@@ -227,7 +227,7 @@ services:
   # full access inside the container, so it gets no secret it can do without,
   # and no network shared with dsh-lr or shodh-memory.
   superagent-sf:
-    image: ghcr.io/dshsoftwarefactory/dsh-software-factory:0.4.0-alpha.1-r1-bwrap.1-superagent-augmented.2@sha256:6db7a17b998b324a375d9d8aed757215d8f37a8f398ed4296978c91d29c4e0fa
+    image: ghcr.io/dshsoftwarefactory/dsh-software-factory:0.4.0-rc.1-r2-bwrap.1-superagent-augmented.1@sha256:1ab63e1c7293749945490a8a048df793afb62cef76db0b473eff65faaff9a72b
     command:
       - web
       - --patch

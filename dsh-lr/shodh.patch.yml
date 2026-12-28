@@ -1,4 +1,4 @@
-# Settings of the @louisremi/dsh-shodh-memory plugin (dsh --patch overlay). A
+# Settings of the @dsh-software-factory/dsh-shodh-memory plugin (dsh --patch overlay). A
 # patch replaces the whole `config`: restate every field you want to keep.
 - id: shodh-memory
   config:
