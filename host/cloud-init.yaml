@@ -34,9 +34,30 @@ write_files:
     content: |
       kernel.panic = 10
       kernel.panic_on_oops = 1
+  # A hung VM (kernel lockup: no panic, so the setting above does not help) is
+  # reset by the virtual iTCO watchdog. Ubuntu blacklists the driver; an explicit
+  # modprobe by name still loads it.
+  - path: /etc/systemd/system/itco-watchdog.service
+    content: |
+      [Unit]
+      Description=Load the iTCO hardware watchdog driver
+
+      [Service]
+      Type=oneshot
+      RemainAfterExit=yes
+      ExecStart=/usr/sbin/modprobe iTCO_wdt
+
+      [Install]
+      WantedBy=multi-user.target
+  - path: /etc/systemd/system.conf.d/10-watchdog.conf
+    content: |
+      [Manager]
+      RuntimeWatchdogSec=60s
 runcmd:
   - sysctl -p /etc/sysctl.d/90-panic.conf
   - systemctl enable --now qemu-guest-agent
+  - systemctl daemon-reload
+  - systemctl enable --now itco-watchdog
   - install -m 0755 -d /etc/apt/keyrings
   - curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
   - chmod a+r /etc/apt/keyrings/docker.asc
